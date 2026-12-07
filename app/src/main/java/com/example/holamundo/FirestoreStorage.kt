@@ -37,7 +37,7 @@ private fun documentoATarea(
         estado = datos["estado"] as? String ?: "Pendiente",
         prioridad = datos["prioridad"] as? String ?: "Media",
         fechaOrden = datos["fechaOrden"] as? String ?: "",
-        categoria = datos["categoria"] as? String ?: "",
+        categoria = datos["categoria"] as? String ?: "Otros",
         hora = datos["hora"] as? String ?: "",
         horaRecordatorio = datos["horaRecordatorio"] as? String ?: "09:00",
         recordatorioActivo = datos["recordatorioActivo"] as? Boolean ?: true,
@@ -46,22 +46,49 @@ private fun documentoATarea(
 }
 
 /**
- * Si Firestore ya tiene tareas, esas son las que se cargan.
- * Si la nube está vacía, sube las tareas locales existentes.
+ * Fusiona las tareas locales con las tareas de Firestore.
+ *
+ * - Conserva las tareas que ya existen en Firebase.
+ * - Sube las tareas locales que todavía no están en Firebase.
+ * - Evita duplicados utilizando cloudId.
+ * - No elimina tareas de la nube.
+ * - Devuelve la lista completa.
  */
 suspend fun sincronizarTareasFirestore(
     uid: String,
     tareasLocales: List<Tarea>
 ): List<Tarea> {
-    val coleccion = coleccionTareas(uid)
-    val documentos = coleccion.get().await()
 
-    if (documentos.isEmpty && tareasLocales.isNotEmpty()) {
+    val coleccion = coleccionTareas(uid)
+
+    // Consultar las tareas existentes en Firebase.
+    val documentosIniciales = coleccion.get().await()
+
+    val cloudIdsExistentes = documentosIniciales.documents
+        .map { it.id }
+        .toMutableSet()
+
+    // Eliminar posibles duplicados locales por cloudId.
+    val tareasLocalesUnicas = tareasLocales.distinctBy {
+        it.cloudId
+    }
+
+    // Identificar las tareas locales que todavía no existen en Firebase.
+    val tareasNuevas = tareasLocalesUnicas.filter { tarea ->
+        tarea.cloudId !in cloudIdsExistentes
+    }
+
+    // Subir las tareas que faltan.
+    // Firestore permite un máximo de 500 operaciones por lote.
+    tareasNuevas.chunked(450).forEach { grupo ->
+
         val lote = db.batch()
 
-        tareasLocales.forEach { tarea ->
+        grupo.forEach { tarea ->
+            val referencia = coleccion.document(tarea.cloudId)
+
             lote.set(
-                coleccion.document(tarea.cloudId),
+                referencia,
                 tareaAMapa(tarea)
             )
         }
@@ -69,10 +96,15 @@ suspend fun sincronizarTareasFirestore(
         lote.commit().await()
     }
 
+    // Consultar nuevamente todas las tareas.
     val documentosActualizados = coleccion.get().await()
 
-    return documentosActualizados.documents.mapIndexedNotNull { indice, documento ->
-        val datos = documento.data ?: return@mapIndexedNotNull null
+    return documentosActualizados.documents.mapIndexedNotNull {
+            indice, documento ->
+
+        val datos = documento.data
+            ?: return@mapIndexedNotNull null
+
         documentoATarea(
             id = indice + 1,
             cloudId = documento.id,
@@ -81,14 +113,20 @@ suspend fun sincronizarTareasFirestore(
     }
 }
 
-suspend fun guardarTareaFirestore(uid: String, tarea: Tarea) {
+suspend fun guardarTareaFirestore(
+    uid: String,
+    tarea: Tarea
+) {
     coleccionTareas(uid)
         .document(tarea.cloudId)
         .set(tareaAMapa(tarea))
         .await()
 }
 
-suspend fun eliminarTareaFirestore(uid: String, cloudId: String) {
+suspend fun eliminarTareaFirestore(
+    uid: String,
+    cloudId: String
+) {
     coleccionTareas(uid)
         .document(cloudId)
         .delete()

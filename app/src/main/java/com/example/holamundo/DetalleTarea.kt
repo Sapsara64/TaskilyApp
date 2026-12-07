@@ -1,9 +1,11 @@
+
 package com.example.holamundo
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -29,13 +31,15 @@ fun DetalleTarea(
         title = {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = tarea.nombre,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF29243A)
+                    color = Color(0xFF29243A),
+                    modifier = Modifier.weight(1f)
                 )
 
                 Box {
@@ -95,8 +99,6 @@ fun DetalleTarea(
             Column(
                 verticalArrangement = Arrangement.spacedBy(13.dp)
             ) {
-
-
                 Text(
                     text = tarea.descripcion.ifBlank {
                         "Sin descripción"
@@ -115,11 +117,34 @@ fun DetalleTarea(
         },
 
         confirmButton = {
-            TextButton(onClick = cerrar) {
-                Text(
-                    text = "Cerrar",
-                    color = Color(0xFF7650DF)
-                )
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.End
+            ) {
+                Button(
+                    onClick = completar,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF7650DF)
+                    )
+                ) {
+                    Text(
+                        text = if (tarea.estado == "Completado") {
+                            "Marcar como pendiente"
+                        } else {
+                            "Marcar como completada"
+                        },
+                        color = Color.White
+                    )
+                }
+
+                TextButton(onClick = cerrar) {
+                    Text(
+                        text = "Cerrar",
+                        color = Color(0xFF7650DF)
+                    )
+                }
             }
         }
     )
