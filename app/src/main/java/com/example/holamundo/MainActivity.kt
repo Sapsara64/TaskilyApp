@@ -63,9 +63,16 @@ class MainActivity : ComponentActivity() {
         setContent {
 
             var mostrarSplash by remember { mutableStateOf(true) }
+
             var sesionIniciada by remember {
                 mutableStateOf(FirebaseAuth.getInstance().currentUser != null)
             }
+
+            // NUEVO: controla los intentos de inicio de sesión.
+            var iniciandoSesion by remember {
+                mutableStateOf(false)
+            }
+
             var cargandoTareas by remember { mutableStateOf(false) }
             var sincronizacionLista by remember { mutableStateOf(false) }
 
@@ -174,28 +181,38 @@ class MainActivity : ComponentActivity() {
             } else if (!sesionIniciada) {
 
                 LoginScreen(
+                    cargando = iniciandoSesion,
                     alIniciarSesion = {
-                        scope.launch {
-                            try {
-                                iniciarSesionConGoogle(this@MainActivity)
 
-                                sesionIniciada =
-                                    FirebaseAuth.getInstance().currentUser != null
+                        // Evita iniciar varias solicitudes simultáneas.
+                        if (!iniciandoSesion) {
+                            iniciandoSesion = true
 
-                                if (sesionIniciada) {
+                            scope.launch {
+                                try {
+                                    iniciarSesionConGoogle(this@MainActivity)
+
+                                    sesionIniciada =
+                                        FirebaseAuth.getInstance().currentUser != null
+
+                                    if (sesionIniciada) {
+                                        Toast.makeText(
+                                            this@MainActivity,
+                                            "¡Bienvenido a Taskily!",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+
+                                } catch (e: Exception) {
                                     Toast.makeText(
                                         this@MainActivity,
-                                        "¡Bienvenido a Taskily!",
-                                        Toast.LENGTH_SHORT
+                                        "No se pudo iniciar sesión: ${e.localizedMessage}",
+                                        Toast.LENGTH_LONG
                                     ).show()
-                                }
 
-                            } catch (e: Exception) {
-                                Toast.makeText(
-                                    this@MainActivity,
-                                    "No se pudo iniciar sesión: ${e.localizedMessage}",
-                                    Toast.LENGTH_LONG
-                                ).show()
+                                } finally {
+                                    iniciandoSesion = false
+                                }
                             }
                         }
                     }
