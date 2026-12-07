@@ -10,7 +10,10 @@ Taskily es una aplicación móvil desarrollada con Kotlin que permite a los usua
 
 La aplicación cuenta con herramientas para crear, editar, eliminar, ordenar y clasificar tareas, así como consultar estadísticas sobre el progreso realizado.
 
-También permite iniciar sesión mediante una cuenta de Google y almacenar las tareas localmente en el dispositivo mediante archivos JSON.
+Además, ofrece dos modalidades de uso:
+
+- **Modo con cuenta:** permite iniciar sesión mediante Google y sincronizar las tareas con Firebase.
+- **Modo invitado:** permite utilizar las funcionalidades principales de la aplicación sin necesidad de registrarse o iniciar sesión.
 
 ## 2. ¿Por qué se desarrolló?
 
@@ -55,18 +58,41 @@ Taskily permite consultar estadísticas sobre el progreso y las tareas del usuar
 - Estadísticas mensuales.
 - Estadísticas anuales.
 
-### Inicio de sesión
+### Inicio de sesión y modo invitado
 
-- Inicio de sesión mediante una cuenta de Google.
+Taskily permite utilizar la aplicación con o sin una cuenta de Google.
+
+**Inicio de sesión con Google:**
 - Autenticación de usuarios mediante Firebase Authentication.
+- Acceso a las tareas asociadas a la cuenta.
+- Sincronización de tareas mediante Firebase Firestore.
+
+**Modo invitado:**
+- Permite acceder a la aplicación sin crear una cuenta.
+- Permite crear, editar, eliminar y administrar tareas.
+- Las tareas se guardan localmente en el dispositivo mediante archivos JSON.
+- No requiere conexión con una cuenta de Google para utilizar las funciones principales.
+
+**Migración de tareas del modo invitado:**
+
+Cuando un usuario decide iniciar sesión con Google después de utilizar Taskily como invitado, la aplicación permite transferir sus tareas locales a su cuenta.
+
+Durante este proceso:
+
+- Se conservan las tareas creadas en modo invitado.
+- Se mantienen las tareas que ya existían en la cuenta de Google.
+- Se combinan ambas listas sin reemplazar las tareas existentes.
+- Se utilizan identificadores únicos para evitar duplicados.
+- Las tareas locales del invitado se eliminan únicamente después de completar correctamente la sincronización.
 
 ### Almacenamiento de tareas
 
-Las tareas se almacenan localmente en el dispositivo Android mediante un archivo JSON llamado `tareas.json`.
+Taskily utiliza diferentes mecanismos de almacenamiento dependiendo del modo de uso:
 
-La aplicación utiliza las clases `JSONArray` y `JSONObject` para convertir los objetos de Kotlin a formato JSON y recuperar la información almacenada.
+- **Modo invitado:** las tareas se almacenan localmente en el dispositivo Android mediante archivos JSON.
+- **Modo con cuenta:** las tareas se almacenan en Firebase Firestore, asociadas a cada usuario autenticado.
 
----
+La aplicación utiliza las clases `JSONArray` y `JSONObject` para convertir los objetos de Kotlin a formato JSON y recuperar la información almacenada localmente.
 
 ## 4. Stack tecnológico
 
@@ -76,16 +102,16 @@ Las tecnologías y herramientas utilizadas para el desarrollo de Taskily son:
 |---|---|
 | Kotlin | Lenguaje principal de programación |
 | Android Studio | Entorno de desarrollo |
+| Jetpack Compose | Desarrollo de interfaces de usuario |
 | JSON | Formato de almacenamiento local de tareas |
 | org.json | Lectura y escritura de información JSON |
 | Firebase Authentication | Autenticación de usuarios |
+| Firebase Firestore | Almacenamiento y sincronización de tareas en la nube |
 | Google Sign-In | Inicio de sesión mediante Google |
 | Gradle | Automatización de compilación y gestión de dependencias |
 | Git | Control de versiones |
 | GitHub | Alojamiento del código fuente |
 | GitHub Actions | Automatización de compilaciones y releases |
-
----
 
 ## 5. ¿Cómo desarrollar?
 
@@ -112,9 +138,10 @@ git clone https://github.com/Sapsara64/TaskilyApp.git
 3. Buscar la carpeta donde se clonó el proyecto.
 4. Abrir el proyecto Taskily.
 5. Esperar a que Gradle sincronice las dependencias.
-6. Verificar la configuración de Firebase necesaria para la autenticación.
-7. Seleccionar un emulador o dispositivo Android.
-8. Ejecutar la aplicación.
+6. Configurar Firebase y agregar el archivo `google-services.json` correspondiente al proyecto.
+7. Verificar la configuración necesaria para la autenticación con Google.
+8. Seleccionar un emulador o dispositivo Android.
+9. Ejecutar la aplicación.
 
 ### Compilar la aplicación manualmente
 
@@ -130,8 +157,6 @@ El archivo APK generado se encontrará en:
 app/build/outputs/apk/debug/
 ```
 
----
-
 ## 6. ¿Cómo instalar?
 
 Para instalar Taskily en un dispositivo Android:
@@ -143,11 +168,10 @@ Para instalar Taskily en un dispositivo Android:
 5. Abrir el archivo descargado desde el dispositivo Android.
 6. Permitir la instalación desde esa fuente si el sistema lo solicita.
 7. Finalizar la instalación.
-8. Abrir Taskily e iniciar sesión mediante Google.
+8. Abrir Taskily.
+9. Elegir entre iniciar sesión con Google o continuar como invitado.
 
 **Repositorio:** https://github.com/Sapsara64/TaskilyApp
-
----
 
 ## 7. Workflow y releases automáticos
 
@@ -192,8 +216,6 @@ Los usuarios pueden consultar y descargar las versiones disponibles desde:
 
 https://github.com/Sapsara64/TaskilyApp/releases
 
----
-
 ## 8. Estructura del proyecto
 
 La estructura general del repositorio es la siguiente:
@@ -218,8 +240,6 @@ TaskilyApp/
 └── README.md
 ```
 
----
-
 ## 9. Repositorio
 
 **Nombre del proyecto:** Taskily
@@ -234,9 +254,8 @@ TaskilyApp/
 
 https://github.com/Sapsara64/TaskilyApp
 
----
-
 ## 10. Autoría
 
 Proyecto académico desarrollado por la estudiante Herminia Saraí Salinas Aguilar como parte de una actividad de desarrollo de aplicaciones móviles.
+
 **Tecnologías principales:** Kotlin, Android Studio, Firebase y GitHub Actions.
