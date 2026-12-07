@@ -8,13 +8,16 @@ import java.io.File
 import java.util.UUID
 
 private const val ARCHIVO_TAREAS = "tareas.json"
+private const val ARCHIVO_TAREAS_INVITADO = "tareas_invitado.json"
 
-fun guardarTareas(context: Context, tareas: List<Tarea>) {
-
+private fun guardarEnArchivo(
+    context: Context,
+    tareas: List<Tarea>,
+    nombreArchivo: String
+) {
     val jsonArray = JSONArray()
 
     tareas.forEach { tarea ->
-
         val objeto = JSONObject().apply {
             put("id", tarea.id)
             put("nombre", tarea.nombre)
@@ -33,23 +36,22 @@ fun guardarTareas(context: Context, tareas: List<Tarea>) {
         jsonArray.put(objeto)
     }
 
-    val archivo = File(context.filesDir, ARCHIVO_TAREAS)
-
+    val archivo = File(context.filesDir, nombreArchivo)
     archivo.writeText(jsonArray.toString(4))
 }
 
-fun cargarTareas(context: Context): List<Tarea> {
-
-    val archivo = File(context.filesDir, ARCHIVO_TAREAS)
+private fun cargarDesdeArchivo(
+    context: Context,
+    nombreArchivo: String
+): List<Tarea> {
+    val archivo = File(context.filesDir, nombreArchivo)
 
     if (!archivo.exists()) return emptyList()
 
     return try {
-
         val jsonArray = JSONArray(archivo.readText())
 
         List(jsonArray.length()) { indice ->
-
             val objeto = jsonArray.getJSONObject(indice)
 
             Tarea(
@@ -70,8 +72,25 @@ fun cargarTareas(context: Context): List<Tarea> {
                 )
             )
         }
-
     } catch (e: Exception) {
         emptyList()
     }
+}
+
+// Almacenamiento local de usuarios con Google.
+fun guardarTareas(context: Context, tareas: List<Tarea>) {
+    guardarEnArchivo(context, tareas, ARCHIVO_TAREAS)
+}
+
+fun cargarTareas(context: Context): List<Tarea> {
+    return cargarDesdeArchivo(context, ARCHIVO_TAREAS)
+}
+
+// Almacenamiento independiente para invitados.
+fun guardarTareasInvitado(context: Context, tareas: List<Tarea>) {
+    guardarEnArchivo(context, tareas, ARCHIVO_TAREAS_INVITADO)
+}
+
+fun cargarTareasInvitado(context: Context): List<Tarea> {
+    return cargarDesdeArchivo(context, ARCHIVO_TAREAS_INVITADO)
 }

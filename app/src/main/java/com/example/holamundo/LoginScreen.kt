@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -26,6 +27,7 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun LoginScreen(
     alIniciarSesion: () -> Unit,
+    alContinuarSinCuenta: () -> Unit,
     cargando: Boolean = false
 ) {
     val morado = Color(0xFF7650DF)
@@ -63,7 +65,7 @@ fun LoginScreen(
                 color = Color.Gray
             )
 
-            Spacer(modifier = Modifier.height(40.dp))
+            Spacer(modifier = Modifier.height(35.dp))
 
             Button(
                 onClick = alIniciarSesion,
@@ -87,10 +89,27 @@ fun LoginScreen(
                 )
             }
 
+            Spacer(modifier = Modifier.height(14.dp))
+
+            OutlinedButton(
+                onClick = alContinuarSinCuenta,
+                enabled = !cargando,
+                modifier = Modifier
+                    .width(280.dp)
+                    .height(55.dp),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Text(
+                    text = "Continuar sin cuenta",
+                    fontSize = 16.sp,
+                    color = morado
+                )
+            }
+
             Spacer(modifier = Modifier.height(18.dp))
 
             Text(
-                text = "Inicia sesión para acceder a Taskily",
+                text = "Tus tareas, a tu manera.",
                 fontSize = 12.sp,
                 color = Color.Gray
             )

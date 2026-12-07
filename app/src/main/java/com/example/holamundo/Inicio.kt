@@ -27,14 +27,14 @@ fun Inicio(
     cambiarOrden: (String) -> Unit,
     alSeleccionarTarea: (Tarea) -> Unit,
     alCambiarFavorita: (Tarea) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    esInvitado: Boolean = false,
+    alCambiarSesion: () -> Unit = {}
 ) {
 
     var menuAbierto by remember {
         mutableStateOf(false)
     }
-
-    // FILTROS SUPERIORES
 
     val tareasFiltradas = tareas.filter { tarea ->
         when (filtro) {
@@ -43,8 +43,6 @@ fun Inicio(
             else -> true
         }
     }
-
-    // ORDENAMIENTO Y FILTRO DE FAVORITAS
 
     val tareasOrdenadas = when (orden) {
 
@@ -56,8 +54,6 @@ fun Inicio(
             }
         }
 
-        // FECHA Y HORA: MÁS RECIENTE
-
         "Fecha más reciente" -> tareasFiltradas.sortedWith(
             compareByDescending<Tarea> {
                 it.fechaOrden
@@ -65,8 +61,6 @@ fun Inicio(
                 it.hora.ifBlank { "00:00" }
             }
         )
-
-        // FECHA Y HORA: MENOS RECIENTE
 
         "Fecha menos reciente" -> tareasFiltradas.sortedWith(
             compareBy<Tarea> {
@@ -98,11 +92,11 @@ fun Inicio(
             .padding(20.dp)
     ) {
 
-        // TITULO
+        // ENCABEZADO DE TASKILY Y SESIÓN
 
         Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Image(
                 painter = painterResource(id = R.drawable.logo_main_nobg),
@@ -110,11 +104,33 @@ fun Inicio(
                 modifier = Modifier.size(42.dp)
             )
 
+            Spacer(modifier = Modifier.width(10.dp))
+
             Text(
                 text = "Taskily",
                 fontSize = 28.sp,
                 color = Color(0xFF29243A)
             )
+
+            Spacer(modifier = Modifier.weight(1f))
+
+            TextButton(
+                onClick = alCambiarSesion,
+                contentPadding = PaddingValues(
+                    horizontal = 4.dp,
+                    vertical = 6.dp
+                )
+            ) {
+                Text(
+                    text = if (esInvitado) {
+                        "Iniciar sesión"
+                    } else {
+                        "Cerrar sesión"
+                    },
+                    fontSize = 12.sp,
+                    color = Color(0xFF7650DF)
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(25.dp))
@@ -137,7 +153,6 @@ fun Inicio(
             ).forEach { opcion ->
 
                 val cantidad = when (opcion) {
-
                     "Pendientes" -> tareas.count {
                         it.estado == "Pendiente"
                     }
@@ -171,7 +186,6 @@ fun Inicio(
                         ),
                     contentAlignment = Alignment.Center
                 ) {
-
                     Text(
                         text = "$opcion $cantidad",
                         fontSize = 11.sp,
@@ -187,7 +201,7 @@ fun Inicio(
 
         Spacer(modifier = Modifier.height(18.dp))
 
-        // MENU DE ORDENAMIENTO
+        // ORDENAMIENTO
 
         Row(
             modifier = Modifier.fillMaxWidth(),
