@@ -88,7 +88,7 @@ class MainActivity : ComponentActivity() {
                 mutableStateOf(false)
             }
 
-            // Tareas del invitado que deben fusionarse al iniciar sesión.
+            // Copia de las tareas de invitado que se transferirán.
             var tareasInvitadoParaFusion by remember {
                 mutableStateOf<List<Tarea>>(emptyList())
             }
@@ -125,8 +125,7 @@ class MainActivity : ComponentActivity() {
 
             val usuario = FirebaseAuth.getInstance().currentUser
 
-            // Guardar una tarea en Firestore.
-            // En modo invitado solo se guarda localmente.
+            // Guardar cambios en la nube de la cuenta actualmente activa.
             fun guardarEnNube(tarea: Tarea) {
                 if (modoInvitado) return
 
@@ -151,67 +150,43 @@ class MainActivity : ComponentActivity() {
                 mostrarSplash = false
             }
 
-            // Cargar y fusionar las tareas al iniciar sesión.
+            // IMPORTANTE:
+            // Las cuentas cargan exclusivamente sus tareas de Firebase.
+            // Solo se agregan las tareas capturadas del modo invitado.
             LaunchedEffect(usuario?.uid) {
 
                 if (usuario != null) {
+
                     modoInvitado = false
                     cargandoTareas = true
                     sincronizacionLista = false
 
                     try {
-                        // Tareas locales de la cuenta.
-                        val tareasLocalesCuenta =
-                            cargarTareas(this@MainActivity)
 
-                        // Tareas que se crearon como invitado.
-                        // También se leen del archivo por seguridad.
-                        val tareasInvitadoGuardadas =
-                            if (tareasInvitadoParaFusion.isNotEmpty()) {
-                                tareasInvitadoParaFusion
-                            } else {
-                                emptyList()
-                            }
+                        // No cargar tareas.json aquí.
+                        // Ese archivo era compartido por todas las cuentas.
 
-                        val tareasInvitadoArchivo =
-                            if (tareasInvitadoGuardadas.isEmpty()) {
-                                emptyList()
-                            } else {
-                                cargarTareasInvitado(this@MainActivity)
-                            }
+                        val tareasInvitado = tareasInvitadoParaFusion
+                            .distinctBy { it.cloudId }
 
-                        // Combinar las listas sin repetir cloudId.
-                        val tareasParaSubir = (
-                                tareasLocalesCuenta +
-                                        tareasInvitadoGuardadas +
-                                        tareasInvitadoArchivo
-                                ).distinctBy { it.cloudId }
-
-                        // Esta función conserva las tareas de Firebase
-                        // y sube las tareas locales que falten.
+                        // Sincronizar exclusivamente las tareas del invitado.
+                        // Las tareas de otras cuentas no se envían.
                         val tareasSincronizadas =
                             sincronizarTareasFirestore(
                                 uid = usuario.uid,
-                                tareasLocales = tareasParaSubir
+                                tareasLocales = tareasInvitado
                             )
 
-                        // Mostrar todas las tareas combinadas.
                         tareas.clear()
                         tareas.addAll(tareasSincronizadas)
 
                         siguienteId =
                             (tareas.maxOfOrNull { it.id } ?: 0) + 1
 
-                        // Guardar la lista completa en el almacenamiento
-                        // local de la cuenta.
-                        guardarTareas(
-                            this@MainActivity,
-                            tareas.toList()
-                        )
+                        // Solo limpiar el archivo de invitado después
+                        // de confirmar que la sincronización terminó.
+                        if (tareasInvitado.isNotEmpty()) {
 
-                        // La fusión terminó correctamente.
-                        // Ahora sí se pueden limpiar las tareas de invitado.
-                        if (tareasInvitadoGuardadas.isNotEmpty()) {
                             guardarTareasInvitado(
                                 this@MainActivity,
                                 emptyList()
@@ -220,7 +195,6 @@ class MainActivity : ComponentActivity() {
                             tareasInvitadoParaFusion = emptyList()
                         }
 
-                        // Programar los recordatorios.
                         tareas.forEach { tarea ->
                             programarRecordatorio(
                                 this@MainActivity,
@@ -232,12 +206,13 @@ class MainActivity : ComponentActivity() {
 
                         Toast.makeText(
                             this@MainActivity,
-                            "Tus tareas se sincronizaron correctamente",
+                            "Tareas de tu cuenta sincronizadas correctamente",
                             Toast.LENGTH_SHORT
                         ).show()
 
                     } catch (e: Exception) {
-                        // Si falla, no se borran las tareas de invitado.
+
+                        // Si falla, las tareas de invitado se conservan.
                         sincronizacionLista = false
 
                         Toast.makeText(
@@ -251,24 +226,19 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            // Guardar automáticamente según el modo activo.
+            // El almacenamiento local se utiliza EXCLUSIVAMENTE
+            // para las tareas del modo invitado.
             LaunchedEffect(
                 tareas.toList(),
                 sincronizacionLista,
                 modoInvitado
             ) {
-                if (sincronizacionLista) {
-                    if (modoInvitado) {
-                        guardarTareasInvitado(
-                            this@MainActivity,
-                            tareas.toList()
-                        )
-                    } else {
-                        guardarTareas(
-                            this@MainActivity,
-                            tareas.toList()
-                        )
-                    }
+                if (sincronizacionLista && modoInvitado) {
+
+                    guardarTareasInvitado(
+                        this@MainActivity,
+                        tareas.toList()
+                    )
                 }
             }
 
@@ -294,10 +264,12 @@ class MainActivity : ComponentActivity() {
 
                     alIniciarSesion = {
                         if (!iniciandoSesion) {
+
                             iniciandoSesion = true
 
                             scope.launch {
                                 try {
+
                                     iniciarSesionConGoogle(this@MainActivity)
 
                                     val usuarioActual =
@@ -306,6 +278,7 @@ class MainActivity : ComponentActivity() {
                                     sesionIniciada = usuarioActual != null
 
                                     if (sesionIniciada) {
+
                                         modoInvitado = false
 
                                         Toast.makeText(
@@ -316,6 +289,7 @@ class MainActivity : ComponentActivity() {
                                     }
 
                                 } catch (e: Exception) {
+
                                     Toast.makeText(
                                         this@MainActivity,
                                         "No se pudo iniciar sesión: ${e.localizedMessage}",
@@ -329,9 +303,9 @@ class MainActivity : ComponentActivity() {
                         }
                     },
 
-                    // Entrar como invitado.
                     alContinuarSinCuenta = {
                         if (!iniciandoSesion) {
+
                             modoInvitado = true
                             sesionIniciada = false
 
@@ -339,10 +313,10 @@ class MainActivity : ComponentActivity() {
 
                             tareas.clear()
 
-                            val tareasInvitado =
+                            val tareasGuardadas =
                                 cargarTareasInvitado(this@MainActivity)
 
-                            tareas.addAll(tareasInvitado)
+                            tareas.addAll(tareasGuardadas)
 
                             siguienteId =
                                 (tareas.maxOfOrNull { it.id } ?: 0) + 1
@@ -409,6 +383,7 @@ class MainActivity : ComponentActivity() {
                     when (pantalla) {
 
                         "Inicio" -> {
+
                             Inicio(
                                 tareas = tareas,
                                 filtro = filtro,
@@ -421,11 +396,13 @@ class MainActivity : ComponentActivity() {
                                 },
 
                                 alCambiarFavorita = { tarea ->
+
                                     val indice = tareas.indexOfFirst {
                                         it.id == tarea.id
                                     }
 
                                     if (indice != -1) {
+
                                         val actualizada = tareas[indice].copy(
                                             favorita = !tareas[indice].favorita
                                         )
@@ -439,13 +416,12 @@ class MainActivity : ComponentActivity() {
 
                                 esInvitado = modoInvitado,
 
-                                // Botón de iniciar sesión o cerrar sesión.
                                 alCambiarSesion = {
 
                                     if (modoInvitado) {
 
-                                        // Guardar una copia de las tareas
-                                        // antes de salir del modo invitado.
+                                        // Guardar las tareas del invitado
+                                        // antes de mostrar el inicio de sesión.
                                         tareasInvitadoParaFusion = tareas.toList()
 
                                         guardarTareasInvitado(
@@ -463,13 +439,14 @@ class MainActivity : ComponentActivity() {
 
                                         Toast.makeText(
                                             this@MainActivity,
-                                            "Inicia sesión para guardar tus tareas en tu cuenta",
+                                            "Inicia sesión para transferir tus tareas",
                                             Toast.LENGTH_SHORT
                                         ).show()
 
                                     } else {
 
-                                        // Cerrar sesión de Firebase.
+                                        // Cerrar sesión sin borrar las tareas
+                                        // que pertenecen a esa cuenta en Firebase.
                                         FirebaseAuth.getInstance().signOut()
 
                                         sesionIniciada = false
@@ -485,6 +462,7 @@ class MainActivity : ComponentActivity() {
 
                                         pantalla = "Inicio"
                                         filtro = "Todas"
+                                        orden = "Fecha menos reciente"
 
                                         Toast.makeText(
                                             this@MainActivity,
@@ -497,6 +475,7 @@ class MainActivity : ComponentActivity() {
                         }
 
                         "Agregar" -> {
+
                             NuevaTarea(
                                 tareaEditar = tareaEditar,
 
@@ -542,6 +521,7 @@ class MainActivity : ComponentActivity() {
                                         }
 
                                         if (indice != -1) {
+
                                             val tareaActualizada =
                                                 tareaExistente.copy(
                                                     nombre = nombre,
@@ -573,6 +553,7 @@ class MainActivity : ComponentActivity() {
                         }
 
                         "Calendario" -> {
+
                             Calendario(
                                 tareas = tareas,
                                 modifier = Modifier.padding(padding)
@@ -590,11 +571,13 @@ class MainActivity : ComponentActivity() {
                             },
 
                             completar = {
+
                                 val indice = tareas.indexOfFirst {
                                     it.id == tarea.id
                                 }
 
                                 if (indice != -1) {
+
                                     val estadoNuevo =
                                         if (tareas[indice].estado == "Completado") {
                                             "Pendiente"
@@ -610,11 +593,14 @@ class MainActivity : ComponentActivity() {
                                     guardarEnNube(tareaActualizada)
 
                                     if (estadoNuevo == "Completado") {
+
                                         cancelarRecordatorio(
                                             this@MainActivity,
                                             tarea.id
                                         )
+
                                     } else {
+
                                         programarRecordatorio(
                                             this@MainActivity,
                                             tareaActualizada
@@ -626,6 +612,7 @@ class MainActivity : ComponentActivity() {
                             },
 
                             eliminar = {
+
                                 if (modoInvitado) {
 
                                     tareas.removeAll {
@@ -645,8 +632,10 @@ class MainActivity : ComponentActivity() {
                                         FirebaseAuth.getInstance().currentUser?.uid
 
                                     if (uid != null) {
+
                                         scope.launch {
                                             try {
+
                                                 eliminarTareaFirestore(
                                                     uid,
                                                     tarea.cloudId
@@ -664,6 +653,7 @@ class MainActivity : ComponentActivity() {
                                                 tareaSeleccionada = null
 
                                             } catch (e: Exception) {
+
                                                 Toast.makeText(
                                                     this@MainActivity,
                                                     "No se pudo eliminar de la nube: ${e.localizedMessage}",
